@@ -43,7 +43,13 @@ p{margin:0}
 .hero .expl{font-size:14px;color:var(--mute)}
 .hero .expl .digit{font-size:22px;color:var(--ink);margin-inline-start:6px}
 .lab{color:var(--mute);font-size:13px}
-nav{position:sticky;top:8px;z-index:5;display:flex;gap:4px;padding:4px;margin:6px 0 0;border-radius:999px}
+.stick{position:sticky;top:8px;z-index:5;display:grid;margin-top:6px}
+.mini{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 16px 0 6px;max-height:0;opacity:0;overflow:hidden;border-width:0;margin-bottom:0;transition:max-height .35s,opacity .3s,margin .35s,padding .35s}
+.stick.on .mini{max-height:60px;opacity:1;padding:6px 16px 6px 6px;border-width:1px;margin-bottom:6px}
+.mini b{font-size:15px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .digit{font-size:18px;white-space:nowrap}
+.orbm{width:40px;height:40px;flex:none;display:block}
+nav{display:flex;gap:4px;padding:4px;border-radius:999px}
 nav a{flex:1;text-align:center;padding:10px;border-radius:999px;color:var(--mute);text-decoration:none;font-weight:700;min-height:44px;transition:background .3s,color .3s}
 nav a[aria-current]{background:var(--ink);color:var(--bg)}
 section{margin-top:22px}
@@ -104,10 +110,13 @@ footer a{color:inherit}
 </div>
 </header>
 
+<div class="stick" id="stick">
+<div class="mini glass" aria-hidden="true"><canvas id="orbMini" class="orbm"></canvas><b>슬롯 손익 기록</b><span id="miniNum" class="digit">0원</span></div>
 <nav class="glass">
 <a href="#records" id="tabRecords">기록</a>
 <a href="#calc" id="tabCalc">기댓값 계산기</a>
 </nav>
+</div>
 
 <div id="viewRecords">
 <section>
@@ -276,7 +285,7 @@ function renderTotals(){
     `<div class="kv main"><span>수학적 기댓값</span><span class="exp">${sw(t.exp)}</span></div>`+
     kv('기댓값과 차이',sw(t.act-t.exp),cls(t.act-t.exp))+
     (open?`<p class="note">진행 중 기록 ${open}건은 끝나고 출금액을 적을 때까지 합계와 그래프에서 빠져 있어요.</p>`:'');
-  $('bigActual').textContent=sw(t.act);$('bigActual').className='digit now '+cls(t.act);
+  $('bigActual').textContent=sw(t.act);$('miniNum').textContent=sw(t.act);$('miniNum').className='digit '+cls(t.act);$('bigActual').className='digit now '+cls(t.act);
   $('bigExp').textContent=sw(t.exp);
 }
 
@@ -390,15 +399,17 @@ addEventListener('DOMContentLoaded',()=>{preview();calcBox()});
 <script type="module">
 import {MODE_DRAWS,resolvePreset} from './vendor/thinking-orbs/engine.es.js';
 {
-const cv=document.getElementById('orb'),ctx=cv.getContext('2d');
+const cvs=['orb','orbMini'].map(id=>document.getElementById(id)).filter(Boolean).map(c=>({c,x:c.getContext('2d'),css:0,dpr:1}));
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let state='breathing',P=resolvePreset(state,64),css=0,dpr=1,raf=0,timer=0;
-const fit=()=>{css=cv.clientWidth||140;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(css*dpr);cv.height=Math.round(css*dpr)};
-const frame=t=>{const k=css/64*dpr;ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,64,64);MODE_DRAWS[P.mode](ctx,64,t,dark(),P.opts)};
+let state='breathing',P=resolvePreset(state,64),raf=0,timer=0;
+const fit=()=>{for(const o of cvs){o.css=o.c.clientWidth||40;o.dpr=Math.min(2,devicePixelRatio||1);o.c.width=Math.round(o.css*o.dpr);o.c.height=Math.round(o.css*o.dpr)}};
+const frame=t=>{const d=dark();for(const o of cvs){if(!o.css)continue;const k=o.css/64*o.dpr;o.x.setTransform(k,0,0,k,0,0);o.x.clearRect(0,0,64,64);MODE_DRAWS[P.mode](o.x,64,t,d,P.opts)}};
 const set=s=>{state=s;P=resolvePreset(s,64);if(reduce)frame(.6)};
 const loop=()=>{frame(performance.now()/1000*P.speed);raf=requestAnimationFrame(loop)};
-const ro=new ResizeObserver(()=>{fit();if(reduce)frame(.6)});ro.observe(cv);fit();
+const ro=new ResizeObserver(()=>{fit();if(reduce)frame(.6)});cvs.forEach(o=>ro.observe(o.c));fit();
+const st=document.getElementById('stick'),hero=document.querySelector('.hero');
+const io=new IntersectionObserver(([e])=>{st.classList.toggle('on',!e.isIntersecting);fit();if(reduce)frame(.6)},{rootMargin:'-60px 0px 0px 0px'});io.observe(hero);
 if(reduce)frame(.6);else raf=requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',()=>{if(reduce)return;cancelAnimationFrame(raf);if(document.visibilityState==='visible')raf=requestAnimationFrame(loop)});
 window.orbThink=()=>{if(state!=='solving')set('solving');clearTimeout(timer);timer=setTimeout(()=>set('breathing'),1400)};
