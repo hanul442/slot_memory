@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>슬롯 손익 기록</title>
+<meta name="claude:search" content="슬롯 손익을 날짜별로 적는 가계부 웹 앱입니다. 입금액, 출금액, 보너스 퍼센트, RTP, 롤링 금액을 넣으면 실제 손익과 수학적 기댓값을 계산하고, 맨 아래에 합계를 보여 줍니다. 날짜별 누적 손익을 실제와 기댓값 두 선으로 그린 그래프와 보너스 기댓값 계산기가 있습니다. 흑백 바탕에 은은한 그라디언트와 글래스모피즘 카드, 디지털 숫자와 점으로 된 3D 구슬이 있는 휴대폰 세로 화면용 도구입니다.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#050505">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="슬롯 기록">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;800&display=swap"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f1,#050505);--ink:light-dark(#0b0b0b,#f4f4f4);--mute:light-dark(rgba(11,11,11,.56),rgba(244,244,244,.58));
+--glass:light-dark(rgba(255,255,255,.52),rgba(255,255,255,.055));--glass2:light-dark(rgba(255,255,255,.78),rgba(255,255,255,.11));
+--field:light-dark(rgba(255,255,255,.6),rgba(0,0,0,.38));--edge:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.12));
+--hi:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.14));--neg:light-dark(#b8402e,#ff8f80);--exp:light-dark(#7a7a7a,#a9a9a9);
+--b1:light-dark(rgba(0,0,0,.09),rgba(255,255,255,.13));--b2:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.07));
+--blur:blur(22px) saturate(1.4);--shadow:inset 0 1px 0 var(--hi),0 1px 2px rgba(0,0,0,.12),0 18px 40px -22px rgba(0,0,0,.45);
+--digit:"Doto",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;min-height:100vh}
+body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:none;background:radial-gradient(36vmax 30vmax at 15% 8%,var(--b1),transparent 70%),radial-gradient(32vmax 26vmax at 88% 22%,var(--b2),transparent 70%),radial-gradient(40vmax 34vmax at 70% 96%,var(--b1),transparent 70%),linear-gradient(160deg,transparent 40%,var(--b2));animation:drift 40s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(3vmax,-2vmax,0) scale(1.06)}}
+main{max-width:720px;margin:0 auto;padding:0 16px 40px}
+h1{font:700 15px/1.2 inherit;letter-spacing:.02em;margin:0;color:var(--mute)}
+h2{font:700 21px/1.2 inherit;margin:0 0 12px}
+p{margin:0}
+.glass,.card,.tot,.rec{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);border-radius:22px;box-shadow:var(--shadow)}
+.card,.tot{padding:18px}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:20px 0 14px}
+.orb{width:clamp(108px,30vw,168px);aspect-ratio:1;display:block}
+.digit{font-family:var(--digit);font-weight:800;letter-spacing:.01em}
+.hero .now{font-size:clamp(34px,9.5vw,58px);line-height:1;display:block;margin:6px 0 10px;overflow-wrap:anywhere}
+.hero .expl{font-size:14px;color:var(--mute)}
+.hero .expl .digit{font-size:22px;color:var(--ink);margin-inline-start:6px}
+.lab{color:var(--mute);font-size:13px}
+nav{position:sticky;top:8px;z-index:5;display:flex;gap:4px;padding:4px;margin:6px 0 0;border-radius:999px}
+nav a{flex:1;text-align:center;padding:10px;border-radius:999px;color:var(--mute);text-decoration:none;font-weight:700;min-height:44px;transition:background .3s,color .3s}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+section{margin-top:22px}
+#chart{width:100%;height:240px;display:block}
+#chart text{fill:var(--mute);font-size:12px}
+#chart .ax{stroke:var(--edge)}
+#chart .la{stroke:var(--ink)}#chart .da{fill:var(--ink)}
+#chart .le{stroke:var(--exp);stroke-dasharray:5 4}#chart .de{fill:var(--exp)}
+#chart .ta{fill:var(--ink);font-weight:700}#chart .te{fill:var(--exp);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;font:16px inherit;font-family:inherit;color:var(--ink);background:var(--field);border:1px solid var(--edge);border-radius:14px;padding:10px 12px;min-height:46px}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button{font:700 16px inherit;font-family:inherit;min-height:46px;border-radius:999px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);padding:10px 18px;cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.del{color:var(--neg)}
+h3.step{font:700 16px/1.3 inherit;margin:0 0 10px}h3.step:not(:first-child){margin-top:22px;padding-top:16px;border-top:1px solid var(--edge)}
+.prog{color:var(--mute);font-weight:700;border:1px solid var(--edge);border-radius:999px;padding:0 10px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.preview{margin-top:14px;display:grid;gap:6px;font-size:15px}
+.kv{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);padding:5px 0}
+.kv span:first-child{color:var(--mute)}
+.kv span:last-child{font-weight:700;text-align:end}
+.pos{color:var(--ink)}.neg{color:var(--neg)}.exp{color:var(--exp)}
+.list{display:grid;gap:10px}
+.rec{padding:14px 16px}
+.rec h3{margin:0 0 6px;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rec h3 .digit{font-size:20px}
+.rec .kv{font-size:14px}
+.rec .acts{display:flex;gap:8px;margin-top:10px}
+.rec .acts button{flex:1;min-height:42px;padding:6px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.sample{border-radius:16px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.sample button{min-height:38px;padding:4px 14px}
+.tot .kv{font-size:16px;padding:8px 0}
+.tot .kv.main span:last-child{font-family:var(--digit);font-weight:800;font-size:28px}
+#cOut .kv.main span:last-child{font-family:var(--digit);font-weight:800;font-size:24px}
+details{margin-top:22px}
+summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-items:center}
+textarea{min-height:90px;font-size:13px}
+footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--edge);font-size:13px;color:var(--mute);display:grid;gap:6px}
+footer a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}.hero{gap:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero">
+<canvas id="orb" class="orb" aria-hidden="true"></canvas>
+<div>
+<h1>슬롯 손익 기록</h1>
+<span class="lab" style="display:block;margin-top:10px">실제 손익 (누적)</span>
+<b id="bigActual" class="digit now">0원</b>
+<p class="expl">수학적 기댓값<span id="bigExp" class="digit">0원</span></p>
+</div>
+</header>
+
+<nav class="glass">
+<a href="#records" id="tabRecords">기록</a>
+<a href="#calc" id="tabCalc">기댓값 계산기</a>
+</nav>
+
+<div id="viewRecords">
+<section>
+<div class="card">
+<svg id="chart" role="img" aria-label="날짜별 누적 손익 그래프"></svg>
+<p class="note">날짜별 누적 손익이에요. 진한 선은 실제, 회색 점선은 RTP로 계산한 기댓값이에요.</p>
+</div>
+</section>
+
+<section>
+<h2 id="formTitle">기록 추가</h2>
+<form id="form" class="card" novalidate>
+<h3 class="step">1. 시작 전</h3>
+<div class="grid">
+<div><label for="fDep">입금액 (만원)</label><input id="fDep" inputmode="decimal" placeholder="0"></div>
+<div><label for="fBonus">보너스 (%)</label><input id="fBonus" inputmode="decimal" placeholder="0"></div>
+<div><label for="fRoll">롤링 금액 (만원)</label><input id="fRoll" inputmode="decimal" placeholder="0"></div>
+<div><label for="fRtp">RTP (%)</label><input id="fRtp" inputmode="decimal" placeholder="96"></div>
+<div><label for="fDate">날짜</label><input id="fDate" type="date"></div>
+<div><label for="fGame">슬롯 이름 (선택)</label><input id="fGame" type="text" placeholder="예: 스위트 보난자"></div>
+</div>
+<div class="preview" id="fPreview"></div>
+<h3 class="step">2. 끝난 뒤 <span class="lab">(지금 비워 두고 나중에 이어서 적어도 돼요)</span></h3>
+<div class="grid">
+<div><label for="fWd">출금액 (만원)</label><input id="fWd" inputmode="decimal" placeholder="0"></div>
+<div><label for="fBal">남은 잔액 (만원, 출금 안 한 돈)</label><input id="fBal" inputmode="decimal" placeholder="0"></div>
+<div class="full"><label for="fMemo">메모 (선택)</label><input id="fMemo" type="text"></div>
+</div>
+<div class="preview" id="fPreview2"></div>
+<div class="row">
+<button type="submit" class="pri" id="fSave">기록 저장</button>
+<button type="button" id="fCancel" hidden>수정 취소</button>
+</div>
+</form>
+</section>
+
+<section>
+<h2>기록</h2>
+<div id="sampleBar" class="sample glass" hidden><span>지금 보이는 건 예시 기록이에요. 첫 기록을 저장하면 사라져요.</span><button type="button" id="clearSample">예시 지우기</button></div>
+<div class="list" id="list"></div>
+</section>
+
+<section>
+<h2>합계</h2>
+<div class="tot" id="totals"></div>
+</section>
+
+<details>
+<summary>백업과 불러오기</summary>
+<div class="card">
+<p class="note" style="margin-top:0">기록은 이 폰의 브라우저에만 저장돼요. 브라우저 데이터를 지우면 같이 사라지니까 가끔 백업을 복사해 두세요.</p>
+<div class="row"><button type="button" id="copyBackup">백업 복사</button></div>
+<label for="importBox" style="margin-top:14px">백업 붙여넣기</label>
+<textarea id="importBox" placeholder="복사해 둔 백업을 여기에 붙여넣어요"></textarea>
+<div class="row"><button type="button" id="doImport">불러오기</button></div>
+<p class="note" id="backupMsg"></p>
+</div>
+</details>
+</div>
+
+<div id="viewCalc" hidden>
+<section>
+<h2>보너스 기댓값 계산기</h2>
+<div class="card">
+<div class="grid">
+<div><label for="cDep">입금액 (만원)</label><input id="cDep" inputmode="decimal" value="100"></div>
+<div><label for="cBonus">보너스 (%)</label><input id="cBonus" inputmode="decimal" value="30"></div>
+<div><label for="cRtp">RTP (%)</label><input id="cRtp" inputmode="decimal" value="96"></div>
+<div><label for="cRoll">필요한 롤링 금액 (만원)</label><input id="cRoll" inputmode="decimal" value="390"></div>
+</div>
+<div class="preview" id="cOut"></div>
+<p class="note">기대 손실은 롤링 금액 × (100% − RTP)로 계산해요. 롤링 중간에 잔액이 0이 되는 경우는 따로 세지 않은 단순 계산이에요.</p>
+</div>
+</section>
+</div>
+
+<footer><p>도박 때문에 힘들면 한국도박문제예방치유원 1336(국번 없이, 24시간 무료)에서 상담받을 수 있어요.</p>
+<p>점 구슬: <a href="https://github.com/Jakubantalik/thinking-orbs">thinking-orbs</a> 0.3.2, MIT License © 2026 Jakub Antalik (<a href="vendor/thinking-orbs/LICENSE.txt">라이선스 전문</a>) · 숫자 글꼴: Doto (SIL Open Font License)</p></footer>
+</main>
+
+<script>
+{
+const KEY='slotLedger.v1';
+const $=id=>document.getElementById(id);
+const num=s=>{const n=parseFloat(String(s??'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0};
+const MAN=1e4;
+const man=v=>(Math.round(v*100)/100).toLocaleString('ko-KR',{maximumFractionDigits:2});
+const won=n=>(n<0?'−':'')+Math.round(Math.abs(n)).toLocaleString('ko-KR')+'원';
+const sw=n=>(n>0?'+':'')+won(n);
+const done=r=>r.ended!==false;
+const cls=n=>n>0?'pos':n<0?'neg':'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ymd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const short=s=>{const d=ymd(s);return (d.getMonth()+1)+'/'+d.getDate()};
+
+function calc(r){
+  const bonus=r.dep*r.bonus/100;
+  const expLoss=r.roll*(100-r.rtp)/100;
+  const actual=r.wd+r.bal-r.dep;
+  const expPL=bonus-expLoss;
+  return{bonus,expLoss,actual,expPL,start:r.dep+bonus,expBal:r.dep+bonus-expLoss,diff:actual-expPL};
+}
+
+function sampleData(){
+  const d=new Date(),f=k=>{const x=new Date(d);x.setDate(d.getDate()-k);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+  return[
+    {id:'s1',date:f(4),game:'예시 슬롯 A',dep:300000,wd:0,bal:0,bonus:0,rtp:96,roll:900000,memo:'',sample:true,ended:true},
+    {id:'s2',date:f(3),game:'예시 슬롯 B',dep:500000,wd:820000,bal:0,bonus:20,rtp:96.5,roll:1800000,memo:'',sample:true,ended:true},
+    {id:'s3',date:f(1),game:'예시 슬롯 A',dep:200000,wd:0,bal:60000,bonus:0,rtp:96,roll:700000,memo:'',sample:true,ended:true}
+  ];
+}
+
+let recs=[];
+try{const raw=localStorage.getItem(KEY);recs=raw?JSON.parse(raw):null}catch(e){recs=null}
+if(!Array.isArray(recs))recs=sampleData();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs))}catch(e){}};
+let editId=null;
+
+function kv(k,v,c=''){return `<div class="kv"><span>${k}</span><span class="${c}">${v}</span></div>`}
+
+function readForm(){
+  return{date:$('fDate').value||today(),game:$('fGame').value.trim(),dep:num($('fDep').value)*MAN,wd:num($('fWd').value)*MAN,bal:num($('fBal').value)*MAN,bonus:num($('fBonus').value),rtp:$('fRtp').value.trim()===''?96:num($('fRtp').value),roll:num($('fRoll').value)*MAN,memo:$('fMemo').value.trim(),ended:$('fWd').value.trim()!==''||$('fBal').value.trim()!==''};
+}
+
+function preview(){
+  const r=readForm(),c=calc(r);
+  $('fPreview').innerHTML=
+    kv('보너스 금액',won(c.bonus))+
+    kv('시작 잔액 (입금+보너스)',won(c.start))+
+    kv('기대 손실 (롤링 × '+(100-r.rtp).toFixed(2).replace(/\.?0+$/,'')+'%)',won(-c.expLoss),'neg')+
+    kv('기대 잔액',won(c.expBal),'exp')+
+    kv('수학적 기댓값 손익',sw(c.expPL),'exp');
+  $('fPreview2').innerHTML=r.ended?kv('실제 손익 (출금+잔액−입금)',sw(c.actual),cls(c.actual))+kv('기댓값과 차이',sw(c.diff),cls(c.diff)):'<p class="note" style="margin:0">출금액이나 남은 잔액을 넣으면 실제 손익이 나와요. 비워 두고 저장하면 진행 중 기록으로 남아요.</p>';
+  $('fSave').textContent=(editId?'수정 저장':r.ended?'기록 저장':'시작 기록 저장');
+}
+
+function renderList(){
+  const sorted=[...recs].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+  $('sampleBar').hidden=!recs.some(r=>r.sample);
+  if(!sorted.length){$('list').innerHTML='<p class="note">아직 기록이 없어요. 위에서 첫 기록을 저장하면 여기에 쌓여요.</p>';return}
+  $('list').innerHTML=sorted.map(r=>{const c=calc(r);return `<div class="rec">
+<h3><span>${esc(short(r.date))} · ${esc(r.game||'슬롯')}</span>${done(r)?`<span class="digit ${cls(c.actual)}">${sw(c.actual)}</span>`:'<span class="prog">진행 중</span>'}</h3>
+${kv('입금',won(r.dep))}
+${r.bonus?kv('보너스 '+r.bonus+'%',won(c.bonus)):''}
+${kv('롤링 · RTP '+r.rtp+'%',won(r.roll))}
+${kv('기대 잔액',won(c.expBal),'exp')}
+${kv('수학적 기댓값 손익',sw(c.expPL),'exp')}
+${done(r)?kv('출금',won(r.wd))+(r.bal?kv('남은 잔액',won(r.bal)):'')+kv('기댓값과 차이',sw(c.diff),cls(c.diff)):''}
+${r.memo?`<p class="note">${esc(r.memo)}</p>`:''}
+<div class="acts"><button type="button" data-edit="${esc(r.id)}">${done(r)?'수정':'끝나고 적기'}</button><button type="button" class="del" data-del="${esc(r.id)}">삭제</button></div>
+</div>`}).join('');
+}
+
+function renderTotals(){
+  const fin=recs.filter(done),open=recs.length-fin.length;
+  const t=fin.reduce((a,r)=>{const c=calc(r);a.dep+=r.dep;a.wd+=r.wd;a.bal+=r.bal;a.bonus+=c.bonus;a.roll+=r.roll;a.loss+=c.expLoss;a.act+=c.actual;a.exp+=c.expPL;return a},{dep:0,wd:0,bal:0,bonus:0,roll:0,loss:0,act:0,exp:0});
+  $('totals').innerHTML=
+    kv('총 입금액',won(t.dep))+
+    kv('총 출금액',won(t.wd))+
+    (t.bal?kv('남은 잔액 합계',won(t.bal)):'')+
+    kv('받은 보너스 합계',won(t.bonus))+
+    kv('총 롤링 금액',won(t.roll))+
+    kv('기대 손실 합계',won(-t.loss),'neg')+
+    `<div class="kv main"><span>실제 수익</span><span class="${cls(t.act)}">${sw(t.act)}</span></div>`+
+    `<div class="kv main"><span>수학적 기댓값</span><span class="exp">${sw(t.exp)}</span></div>`+
+    kv('기댓값과 차이',sw(t.act-t.exp),cls(t.act-t.exp))+
+    (open?`<p class="note">진행 중 기록 ${open}건은 끝나고 출금액을 적을 때까지 합계와 그래프에서 빠져 있어요.</p>`:'');
+  $('bigActual').textContent=sw(t.act);$('bigActual').className='digit now '+cls(t.act);
+  $('bigExp').textContent=sw(t.exp);
+}
+
+const svg=$('chart');
+function draw(){
+  const W=svg.clientWidth||320,H=svg.clientHeight||240;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const by={};
+  for(const r of recs.filter(done)){const c=calc(r);(by[r.date]||(by[r.date]={a:0,e:0}));by[r.date].a+=c.actual;by[r.date].e+=c.expPL}
+  const days=Object.keys(by).sort();
+  if(!days.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" >기록을 저장하면 그래프가 그려져요</text>`;return}
+  let a=0,e=0;const pts=days.map(d=>{a+=by[d].a;e+=by[d].e;return{d,a,e}});
+  const L=58,R=56,T=16,B=28;
+  const vals=pts.flatMap(p=>[p.a,p.e]).concat(0);
+  let mn=Math.min(...vals),mx=Math.max(...vals);if(mn===mx){mn-=1;mx+=1}
+  const pad=(mx-mn)*.08;mn-=pad;mx+=pad;
+  const x=i=>pts.length===1?(L+(W-L-R)/2):L+i*(W-L-R)/(pts.length-1);
+  const y=v=>T+(mx-v)*(H-T-B)/(mx-mn);
+  const ax=v=>{const s=Math.abs(v)>=1e8?(v/1e8).toFixed(1)+'억':Math.abs(v)>=1e4?Math.round(v/1e4)+'만':Math.round(v)+'';return (v>0?'+':'')+s};
+  const ticks=[mx-pad,0,mn+pad].filter((v,i,arr)=>i===1||Math.abs(y(v)-y(0))>16);
+  const line=k=>`<polyline fill="none" class="l${k}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p,i)=>x(i)+','+y(p[k])).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[k])}" r="3.5" class="d${k}"/>`).join('');
+  const last=pts.length-1;
+  let ya=y(pts[last].a),ye=y(pts[last].e);if(Math.abs(ya-ye)<16){if(ya<=ye){ya-=8;ye+=8}else{ya+=8;ye-=8}}
+  const lbls=[0,last].filter((v,i,arr)=>arr.indexOf(v)===i);
+  svg.innerHTML=
+    ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" class="ax" ${v===0?'':'stroke-dasharray="3 4"'}/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${ax(v)}</text>`).join('')+
+    line('e')+line('a')+
+    `<text x="${x(last)+8}" y="${ya+4}" class="ta">실제</text><text x="${x(last)+8}" y="${ye+4}" class="te">기댓값</text>`+
+    lbls.map(i=>`<text x="${x(i)}" y="${H-8}" text-anchor="${pts.length===1?'middle':i===0?'start':'end'}">${esc(short(pts[i].d))}</text>`).join('');
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function renderAll(){renderList();renderTotals();draw()}
+
+function resetForm(){
+  editId=null;$('form').reset();$('fDate').value=today();
+  $('formTitle').textContent='기록 추가';$('fCancel').hidden=true;preview();
+}
+
+$('form').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const r=readForm();
+  if(editId){const i=recs.findIndex(x=>x.id===editId);if(i>=0)recs[i]={...recs[i],...r,sample:false}}
+  else{recs=recs.filter(x=>!x.sample);recs.push({id:Date.now().toString(36),...r})}
+  save();resetForm();renderAll();
+});
+$('form').addEventListener('input',()=>{preview();window.orbThink?.()});
+$('fCancel').addEventListener('click',resetForm);
+$('clearSample').addEventListener('click',()=>{recs=recs.filter(x=>!x.sample);save();renderAll()});
+
+$('list').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.edit){
+    const r=recs.find(x=>x.id===b.dataset.edit);if(!r)return;
+    editId=r.id;
+    $('fDate').value=r.date;$('fGame').value=r.game;$('fDep').value=r.dep?man(r.dep/MAN):'';$('fWd').value=r.wd?man(r.wd/MAN):'';
+    $('fBal').value=r.bal?man(r.bal/MAN):'';if(done(r)&&!r.wd&&!r.bal)$('fWd').value='0';$('fBonus').value=r.bonus||'';$('fRtp').value=r.rtp;$('fRoll').value=r.roll?man(r.roll/MAN):'';$('fMemo').value=r.memo;
+    $('formTitle').textContent=done(r)?'기록 수정':'끝난 뒤 적기';$('fCancel').hidden=false;preview();
+    const tgt=done(r)?$('formTitle'):$('fWd');tgt.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'});if(!done(r))$('fWd').focus({preventScroll:true});
+  }else if(b.dataset.del){
+    if(b.dataset.armed){recs=recs.filter(x=>x.id!==b.dataset.del);if(editId===b.dataset.del)resetForm();save();renderAll()}
+    else{b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='삭제'}},4000)}
+  }
+});
+
+for(const id of['fDep','fWd','fBal','fRoll','cDep','cRoll'])$(id).addEventListener('blur',e=>{const v=num(e.target.value);e.target.value=v?man(v):''});
+
+$('copyBackup').addEventListener('click',async()=>{
+  const txt=JSON.stringify(recs.filter(x=>!x.sample));
+  try{await navigator.clipboard.writeText(txt);$('backupMsg').textContent='백업을 복사했어요. 메모장 같은 곳에 붙여넣어 두세요.'}
+  catch(e){$('importBox').value=txt;$('importBox').select();$('backupMsg').textContent='자동 복사가 막혀서 아래 칸에 백업을 띄웠어요. 길게 눌러 복사하세요.'}
+});
+$('doImport').addEventListener('click',()=>{
+  try{
+    const arr=JSON.parse($('importBox').value);
+    if(!Array.isArray(arr))throw 0;
+    recs=arr.filter(r=>r&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)).map(r=>({id:String(r.id||Math.random().toString(36).slice(2)),date:r.date,game:String(r.game||''),dep:num(r.dep),wd:num(r.wd),bal:num(r.bal),bonus:num(r.bonus),rtp:r.rtp==null?96:num(r.rtp),roll:num(r.roll),memo:String(r.memo||''),ended:r.ended!==false}));
+    save();renderAll();$('importBox').value='';$('backupMsg').textContent=recs.length+'개 기록을 불러왔어요.';
+  }catch(e){$('backupMsg').textContent='백업 형식이 맞지 않아요. 복사한 내용을 그대로 붙여넣었는지 확인해 주세요.'}
+});
+
+function calcBox(){
+  const dep=num($('cDep').value)*MAN,bonus=dep*num($('cBonus').value)/100,rtp=$('cRtp').value.trim()===''?96:num($('cRtp').value),roll=num($('cRoll').value)*MAN;
+  const edge=(100-rtp)/100,loss=roll*edge,start=dep+bonus,expBal=start-loss,pl=expBal-dep;
+  const even=edge>0?bonus/edge:0;
+  $('cOut').innerHTML=
+    kv('보너스 금액',won(bonus))+
+    kv('시작 잔액',won(start))+
+    kv('하우스 엣지 (100% − RTP)',(edge*100).toFixed(2).replace(/\.?0+$/,'')+'%')+
+    kv('기대 손실',won(-loss),'neg')+
+    `<div class="kv main"><span>롤링 후 기대 잔액</span><span>${won(expBal)}</span></div>`+
+    kv('입금 대비 기대 손익',sw(pl),'exp')+
+    (edge>0?kv('보너스와 기대 손실이 같아지는 롤링',won(even)):'')+
+    (expBal<0?'<p class="note neg">기대 손실이 시작 잔액보다 커요. 롤링을 다 채우기 전에 잔액이 0이 될 가능성이 높아요.</p>':'');
+}
+for(const id of['cDep','cBonus','cRtp','cRoll'])$(id).addEventListener('input',()=>{calcBox();window.orbThink?.()});
+
+function route(){
+  const calcView=location.hash==='#calc';
+  $('viewRecords').hidden=calcView;$('viewCalc').hidden=!calcView;
+  $('tabRecords').toggleAttribute('aria-current',!calcView);$('tabCalc').toggleAttribute('aria-current',calcView);
+  if(!calcView)draw();
+}
+addEventListener('hashchange',route);
+
+$('fDate').value=today();
+route();preview();calcBox();renderAll();
+addEventListener('DOMContentLoaded',()=>{preview();calcBox()});
+}
+</script>
+<script type="module">
+import {MODE_DRAWS,resolvePreset} from './vendor/thinking-orbs/engine.es.js';
+{
+const cv=document.getElementById('orb'),ctx=cv.getContext('2d');
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let state='breathing',P=resolvePreset(state,64),css=0,dpr=1,raf=0,timer=0;
+const fit=()=>{css=cv.clientWidth||140;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(css*dpr);cv.height=Math.round(css*dpr)};
+const frame=t=>{const k=css/64*dpr;ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,64,64);MODE_DRAWS[P.mode](ctx,64,t,dark(),P.opts)};
+const set=s=>{state=s;P=resolvePreset(s,64);if(reduce)frame(.6)};
+const loop=()=>{frame(performance.now()/1000*P.speed);raf=requestAnimationFrame(loop)};
+const ro=new ResizeObserver(()=>{fit();if(reduce)frame(.6)});ro.observe(cv);fit();
+if(reduce)frame(.6);else raf=requestAnimationFrame(loop);
+document.addEventListener('visibilitychange',()=>{if(reduce)return;cancelAnimationFrame(raf);if(document.visibilityState==='visible')raf=requestAnimationFrame(loop)});
+window.orbThink=()=>{if(state!=='solving')set('solving');clearTimeout(timer);timer=setTimeout(()=>set('breathing'),1400)};
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
